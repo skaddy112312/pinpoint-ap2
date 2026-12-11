@@ -37,9 +37,9 @@ jobs:
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
-      - name: Ensure unzip is available
+      - name: Ensure unzip and make are available
         shell: pwsh
-        run: choco install unzip -y --no-progress
+        run: choco install unzip make -y --no-progress
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -58,6 +58,9 @@ jobs:
           flutter pub get
           try { dart run slang } catch {}
           try { dart run build_runner build --delete-conflicting-outputs } catch {}
+      - name: Download Windows core libs
+        shell: bash
+        run: make windows-libs
       - name: Build Windows Release
         shell: pwsh
         run: flutter build windows --release
