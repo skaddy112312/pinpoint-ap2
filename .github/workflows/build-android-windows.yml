@@ -1,1 +1,63 @@
+name: Build Pinpoint (Android APK + Windows EXE)
 
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build-android:
+    name: Pinpoint Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Set Android app name to Pinpoint
+        run: |
+          if [ -f android/app/src/main/AndroidManifest.xml ]; then
+            sed -i 's/android:label="[^"]*"/android:label="Pinpoint"/g' android/app/src/main/AndroidManifest.xml
+          fi
+      - name: Prepare Android core & dependencies
+        run: |
+          flutter pub get
+          make android-libs || true
+      - name: Build Android Release APK
+        run: flutter build apk --release --split-per-abi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pinpoint-Android-APK
+          path: build/app/outputs/flutter-apk/*.apk
+
+  build-windows:
+    name: Pinpoint Windows Release
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Set Windows app name to Pinpoint
+        shell: pwsh
+        run: |
+          if (Test-Path windows/runner/main.cpp) {
+            (Get-Content windows/runner/main.cpp) -replace 'Hiddify', 'Pinpoint' | Set-Content windows/runner/main.cpp
+          }
+          if (Test-Path windows/runner/Runner.rc) {
+            (Get-Content windows/runner/Runner.rc) -replace 'Hiddify', 'Pinpoint' | Set-Content windows/runner/Runner.rc
+          }
+      - name: Prepare Windows core & dependencies
+        shell: pwsh
+        run: flutter pub get
+      - name: Build Windows Release
+        shell: pwsh
+        run: flutter build windows --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pinpoint-Windows
+          path: build/windows/x64/runner/Release/**
