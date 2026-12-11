@@ -14,29 +14,16 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-      - name: Configure Maven Central mirror for Gradle
-        run: |
-          mkdir -p ~/.gradle
-          cat << 'EOF' > ~/.gradle/init.gradle
-          allprojects {
-            buildscript {
-              repositories {
-                maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }
-              }
-            }
-            repositories {
-              maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }
-            }
-          }
-          EOF
       - name: Set Android app name to Pinpoint
         run: |
           if [ -f android/app/src/main/AndroidManifest.xml ]; then
             sed -i 's/android:label="[^"]*"/android:label="Pinpoint"/g' android/app/src/main/AndroidManifest.xml
           fi
-      - name: Prepare Android core & dependencies
+      - name: Prepare dependencies and codegen
         run: |
           flutter pub get
+          dart run slang || true
+          dart run build_runner build --delete-conflicting-outputs || true
           make android-libs || true
       - name: Build Android Release APK
         run: flutter build apk --release --split-per-abi
@@ -65,9 +52,12 @@ jobs:
           if (Test-Path windows/runner/Runner.rc) {
             (Get-Content windows/runner/Runner.rc) -replace 'Hiddify', 'Pinpoint' | Set-Content windows/runner/Runner.rc
           }
-      - name: Prepare Windows core & dependencies
+      - name: Prepare dependencies and codegen
         shell: pwsh
-        run: flutter pub get
+        run: |
+          flutter pub get
+          try { dart run slang } catch {}
+          try { dart run build_runner build --delete-conflicting-outputs } catch {}
       - name: Build Windows Release
         shell: pwsh
         run: flutter build windows --release
